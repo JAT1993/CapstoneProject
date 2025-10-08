@@ -8,7 +8,7 @@ from openai import AzureOpenAI
 from dotenv import load_dotenv
 
 from src.anomaly_detection import detector,detect_anomalies
-# from simulation.scenario_simulation import simulate_production_scenario
+from simulation.scenario_simulation import maintenance_downtime_simulation
 from simulation.genai_interface import llm
 from src.agent.memory import initialize_memory
 
@@ -23,32 +23,6 @@ load_dotenv()
 #     description="Smart machine detector."
 # )
 
-# tool_quality_analysis = Tool(
-#     name="Quality Analysis",
-#     func=quality_analysis,
-#     description="Analyzes product defects and returns defective products."
-# )
-#
-# tool_detect_anomalies_zscore = Tool(
-#     name="Z-Score Anomaly Detection",
-#     func=detect_anomalies_zscore,
-#     description="Detects anomalies in sensor data based on z-score."
-# )
-#
-# tool_detect_anomalies_iqr = Tool(
-#     name="IQR Anomaly Detection",
-#     func=detect_anomalies_iqr,
-#     description="Detects anomalies in sensor data using interquartile range (IQR)."
-# )
-#
-# tool_simulate_production = Tool(
-#     name="Production Simulation",
-#     func=simulate_production,
-#     description="Simulates production adjustments based on rate, defects, temperature, and maintenance schedules."
-# )
-
-# tools = [smartdetector]
-
 class Agent:
     def __init__(self):
         """
@@ -62,7 +36,7 @@ class Agent:
         # Attach the LLM and tools
         # tools = [smartdetector]
         self.llm = llm
-        self.tools = [detect_anomalies]
+        self.tools = [detect_anomalies,maintenance_downtime_simulation]
 
         # Set the memory context window
         self.memory = initialize_memory(3)
@@ -146,22 +120,62 @@ class Agent:
             return result
 
 
-    # def simulation(self,df):
-    #         """
-    #          - you are a Smart Manufacturing Insights Assistant.
-    #          - you should get prompt by user
-    #          - send it to 'detector' tool.
-    #         """
-    #
-    #         prompt = f"""
-    #         You are a manufacturing analytics assistant.
-    #         Detect anomalies in the given dataframe {df} based on thresholds for sensor_1_temp and sensor_2_vibration
-    #
-    #         """
-    #
-    #         # , 'issues_report', 'quality', 'bottlenecks', 'insight' if applicable.
-    #
-    #         # 3️⃣ Run LLM + tools
-    #         result = self.agent.invoke(prompt)
-    #         print(">>>>>>>>>>>>>>>>>>", result)
-    #         return result
+
+    def simulation(self, user_question):
+        """
+        Runs a simulation based on user input.
+        The function sends a clear, structured prompt to the agent for reliable responses.
+
+        Args:
+            df (pd.DataFrame): The input manufacturing data as a DataFrame.
+            user_question (str): The user's question specifying the simulation.
+
+        Returns:
+            dict: A dictionary containing simulation results or an error message.
+        """
+
+        # Ensure user_question is provided
+        if not user_question.strip():
+            return {"error": "No question provided by the user. Please input a valid question."}
+
+        # Craft structured prompt
+        prompt = f"""
+        You are a **Smart Manufacturing Insights Assistant** specializing in analyzing production data,
+        detecting anomalies, and simulating scenarios based on user questions.
+
+        - Perform adjustments or simulations as outlined in the user's question.
+        - Your response must be concise, accurate, and free from hallucinations.
+
+        Consider the following:
+        1. Use the tool "maintenance_downtime_simulation" to provide response.
+        2. Avoid making assumptions about unseen data.
+        3. Include any calculations **step-by-step** if required, like adjustments in production rates, downtime simulation, or defect rate changes.
+
+        **User Question**:
+        {user_question}
+
+        **Expected Output**:
+        - Provide a summary of the simulation (e.g., total changes, impact on outputs, etc.).
+        - Include an adjusted dataset if applicable, formatted properly (e.g., as JSON or tabular data).
+
+        Maintain accuracy and do not add unrelated information.
+        
+        Provide Suggestion how the downtime can be improved in future.
+        Provide Suggestion how exactly loss can be recovered. May be overtime by Machine for production
+        """
+
+        try:
+            # Send prompt to agent and fetch response
+
+            result = self.agent.invoke(prompt)
+
+            # Log the result for debugging
+            print("Simulation Results >>>", result)
+
+            # Return the agent's response
+            return result
+
+        except Exception as e:
+            # Handle unexpected errors during simulation
+            print(f"[ERROR] Unexpected error during simulation: {e}")
+            return {"error": f"Unexpected error occurred: {e}"}

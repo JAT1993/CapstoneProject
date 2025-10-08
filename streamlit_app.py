@@ -1,8 +1,6 @@
 import streamlit as st
 from src.agent.agent_core import Agent
-from simulation.genai_interface import llm
 import pandas as pd
-import json
 from io import StringIO
 import matplotlib.pyplot as plt
 
@@ -16,21 +14,34 @@ st.set_page_config(
 )
 
 # -----------------------------
-# Custom Styling for Tabs, Headers, and Buttons
+# Custom CSS for Fixed Page Title
 # -----------------------------
-st.markdown("""
+st.markdown(
+    """
     <style>
-        /* Overall Background Color */
+        /* Gradient Background */
         [data-testid="stAppViewContainer"] {
-            background-color: #f8f9fa;
+            background: linear-gradient(to bottom right, #e6f7ff, #ffffff);  /* Light blue to white gradient */
+            padding: 10px;
         }
 
-        /* Page Title Styling */
-        h1 {
-            text-align: center;
+        /* Sidebar Styling */
+        [data-testid="stSidebar"] {
+            background-color: #f0f2f5;
+        }
+
+        /* Fixed Page Title Styling */
+        .fixed-title {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-bottom: 2px solid #dee2e6;
             font-size: 2.8rem;
             font-family: 'Arial Black', sans-serif;
             color: #4caf50;
+            text-align: center;
         }
 
         /* Divider Line */
@@ -41,13 +52,13 @@ st.markdown("""
 
         /* Tab Styling */
         .stTabs [data-baseweb="tab"] {
-            background-color: #f0f4f8;
+            background-color: #f7faff;
             border-radius: 8px;
             margin-right: 5px;
             padding: 12px;
             font-weight: bold;
             font-size: 1rem;
-            color: #4a4a4f;
+            color: #004488;
         }
         .stTabs [aria-selected="true"] {
             background-color: #007acc;
@@ -72,12 +83,15 @@ st.markdown("""
             border-radius: 10px;
         }
     </style>
-""", unsafe_allow_html=True)
+    """,
+    unsafe_allow_html=True,
+)
 
 # -----------------------------
 # Application Title
 # -----------------------------
-st.title("🤖 Smart Manufacturing Assistant")
+st.markdown('<div class="fixed-title">🤖 Smart Manufacturing Assistant</div>', unsafe_allow_html=True)
+
 st.markdown("<hr>", unsafe_allow_html=True)  # Horizontal line for a clean section break
 
 # -----------------------------
@@ -152,25 +166,26 @@ with tab1:
 # TAB 2: Simulation
 # =============================
 with tab2:
-    st.markdown("### 📊 Simulate Scenario")
+    st.markdown("### 📊 Simulate Production Scenarios")
     st.markdown("""
-        Simulate production scenarios by providing relevant inputs to generate actionable insights.
+        Simulate production scenarios by providing detailed inputs to generate actionable insights.
     """, unsafe_allow_html=True)
 
     simulation_text = st.text_area(
         "📝 Provide your simulation details below:",
         height=120,
-        placeholder="e.g., Reduce defect rate by 10% during packaging stage.."
+        placeholder="e.g., write query by providing keywords like 1 hour downtime, machine M001."
     )
 
     if st.button("🚀 Run Simulation"):
         if simulation_text.strip():
-            with st.spinner("🔄 Generating simulation..."):
+            with st.spinner("🔄 Running simulation..."):
                 try:
-                    resp = agent.ask(simulation_text)
-                    df = pd.read_csv(StringIO(response))
+                    response = agent.simulation(simulation_text)
+                    # df = pd.read_csv(StringIO(response))
                     st.success("🎉 Simulation Complete!")
-                    st.markdown("### 🌟 Simulation Data")
-                    st.dataframe(df, use_container_width=True)
+                    st.markdown("### 🌟 Simulation Results")
+                    st.write(response["output"])
+                    # st.dataframe(df, use_container_width=True,width="stretch")
                 except Exception as e:
-                    st.error(f"❌ Error processing simulation: {e}")
+                    st.error(f"❌ Error processing simulation. Provide query in correct format: {e}")
