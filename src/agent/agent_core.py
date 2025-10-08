@@ -3,11 +3,12 @@ from langchain.agents import initialize_agent, Tool, AgentType
 from langchain.tools import tool
 from langchain_community.chat_models import AzureChatOpenAI
 from langchain_core.prompts import PromptTemplate
+from matplotlib.dates import SEC_PER_WEEK
 from openai import AzureOpenAI
 from dotenv import load_dotenv
 
-from src.anomaly_detection import quality_analysis,detect_anomalies_zscore,detect_anomalies_iqr
-from simulation.scenario_simulation import simulate_production
+from src.anomaly_detection import detector,detect_anomalies
+# from simulation.scenario_simulation import simulate_production_scenario
 from simulation.genai_interface import llm
 from src.agent.memory import initialize_memory
 
@@ -16,39 +17,40 @@ from src.agent.memory import initialize_memory
 load_dotenv()
 
 # --- Define Tools ---
-tool_quality_analysis = Tool(
-    name="Quality Analysis",
-    func=quality_analysis,
-    description="Analyzes product defects and returns defective products."
-)
+# smartdetector= Tool(
+#     name="Smart Detector",
+#     func=detector,
+#     description="Smart machine detector."
+# )
 
-tool_detect_anomalies_zscore = Tool(
-    name="Z-Score Anomaly Detection",
-    func=detect_anomalies_zscore,
-    description="Detects anomalies in sensor data based on z-score."
-)
+# tool_quality_analysis = Tool(
+#     name="Quality Analysis",
+#     func=quality_analysis,
+#     description="Analyzes product defects and returns defective products."
+# )
+#
+# tool_detect_anomalies_zscore = Tool(
+#     name="Z-Score Anomaly Detection",
+#     func=detect_anomalies_zscore,
+#     description="Detects anomalies in sensor data based on z-score."
+# )
+#
+# tool_detect_anomalies_iqr = Tool(
+#     name="IQR Anomaly Detection",
+#     func=detect_anomalies_iqr,
+#     description="Detects anomalies in sensor data using interquartile range (IQR)."
+# )
+#
+# tool_simulate_production = Tool(
+#     name="Production Simulation",
+#     func=simulate_production,
+#     description="Simulates production adjustments based on rate, defects, temperature, and maintenance schedules."
+# )
 
-tool_detect_anomalies_iqr = Tool(
-    name="IQR Anomaly Detection",
-    func=detect_anomalies_iqr,
-    description="Detects anomalies in sensor data using interquartile range (IQR)."
-)
+# tools = [smartdetector]
 
-tool_simulate_production = Tool(
-    name="Production Simulation",
-    func=simulate_production,
-    description="Simulates production adjustments based on rate, defects, temperature, and maintenance schedules."
-)
-
-tools = [
-    tool_quality_analysis,
-    tool_detect_anomalies_zscore,
-    tool_detect_anomalies_iqr,
-    tool_simulate_production
-]
-
-class ManufacturingAgent:
-    def __init__(self, llm: AzureOpenAI, tools: list, memory_context_window: int = 3):
+class Agent:
+    def __init__(self):
         """
         Initialize the Manufacturing Agent with LLM, tools, and memory.
 
@@ -58,11 +60,12 @@ class ManufacturingAgent:
             memory_context_window (int): Context window for memory (default: 3).
         """
         # Attach the LLM and tools
+        # tools = [smartdetector]
         self.llm = llm
-        self.tools = tools
+        self.tools = [detect_anomalies]
 
         # Set the memory context window
-        self.memory = initialize_memory(memory_context_window)
+        self.memory = initialize_memory(3)
 
         # Build the agent with tools, memory, and reasoning ability
         self.agent = self._build_agent()
@@ -96,12 +99,15 @@ class ManufacturingAgent:
         agent = initialize_agent(
             tools=self.tools,
             llm=self.llm,
-            agent=AgentType.CONVERSATIONAL_REACT_DESCRIPTION,
+            agent=AgentType.OPENAI_FUNCTIONS,
             memory=self.memory,
             prompt=prompt,
             verbose=True
         )
         return agent
+
+    def ask(self, question: str) -> str:
+        return self.agent.run(question)
 
     def run(self, query: str) -> str:
         """
@@ -119,24 +125,43 @@ class ManufacturingAgent:
         except Exception as e:
             return f"Error processing query: {str(e)}"
 
+    def predictive_maintainance(self,df):
+            """
+             - you are a Smart Manufacturing Insights Assistant.
+             - you should get prompt by user
+             - send it to 'detector' tool.
+            """
 
-# --- Example Usage ---
-if __name__ == "__main__":
+            prompt = f"""
+            You are a manufacturing analytics assistant.
+            Detect anomalies in the given dataframe {df} based on thresholds for sensor_1_temp and sensor_2_vibration
 
-    # 1. Create Manufacturing Agent
+            """
 
-    manufacturing_agent = ManufacturingAgent(llm, tools=tools, memory_context_window=3)
+            # , 'issues_report', 'quality', 'bottlenecks', 'insight' if applicable.
 
-    # 3. Provide queries to the agent
-    print("\n### Running Agent ###\n")
+            # 3️⃣ Run LLM + tools
+            result = self.agent.invoke(prompt)
+            print(">>>>>>>>>>>>>>>>>>", result)
+            return result
 
-    query_1 = "Analyze defect rates and flag defective products."
-    query_2 = "Detect anomalies in sensor_1_temp using Z-Score."
-    query_3 = "Simulate production adjustments for shift 2 with a 15% rate increase and temperature threshold set at 80."
-    query_4 = "What were the recommendations for addressing anomalies?"
 
-    # Execute queries
-    print(f"Query 1 Response:\n{manufacturing_agent.run(query_1)}\n")
-    print(f"Query 2 Response:\n{manufacturing_agent.run(query_2)}\n")
-    print(f"Query 3 Response:\n{manufacturing_agent.run(query_3)}\n")
-    print(f"Query 4 Response:\n{manufacturing_agent.run(query_4)}\n")
+    # def simulation(self,df):
+    #         """
+    #          - you are a Smart Manufacturing Insights Assistant.
+    #          - you should get prompt by user
+    #          - send it to 'detector' tool.
+    #         """
+    #
+    #         prompt = f"""
+    #         You are a manufacturing analytics assistant.
+    #         Detect anomalies in the given dataframe {df} based on thresholds for sensor_1_temp and sensor_2_vibration
+    #
+    #         """
+    #
+    #         # , 'issues_report', 'quality', 'bottlenecks', 'insight' if applicable.
+    #
+    #         # 3️⃣ Run LLM + tools
+    #         result = self.agent.invoke(prompt)
+    #         print(">>>>>>>>>>>>>>>>>>", result)
+    #         return result
