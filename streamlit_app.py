@@ -117,7 +117,7 @@ with tab1:
 
     # -- Left Panel: Chat and Question Answering
     with col1:
-        st.markdown("### 💬 Inquire About Machine Logs e.g. Defects or Maintenance")
+        st.markdown("### 💬 Clear your doubts !!")
         question = st.text_input(
             "Type your question below:",
             placeholder="e.g., What are the common issues in testing stage?"
@@ -142,7 +142,7 @@ with tab1:
                     try:
                         response = agent.ask(question)
                         st.markdown("#### 💡 Answer:")
-                        st.success(response)
+                        st.success(response["output"])
                     except Exception as e:
                         st.error(f"❌ Error: {e}")
 
