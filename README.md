@@ -1,6 +1,7 @@
-**Smart Manufacturing Assistant**
+                                                     **Smart Manufacturing Assistant**
 
 **Overview**
+
 The Smart Manufacturing Assistant is an AI-driven application designed to optimize manufacturing processes by leveraging real-time and historical data. It provides actionable insights into production efficiency, defect detection, maintenance predictions, and simulation of manufacturing scenarios, all through a user-friendly interface with natural language interaction.
 
 **Key Features**
