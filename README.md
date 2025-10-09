@@ -1,4 +1,4 @@
-                                                         **Smart Manufacturing Assistant**
+                                                               Smart Manufacturing Assistant
 
 **Overview**
 
