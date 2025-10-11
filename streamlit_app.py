@@ -1,7 +1,6 @@
 import streamlit as st
 from src.agent.agent_core import Agent
 import pandas as pd
-from io import StringIO
 import matplotlib.pyplot as plt
 
 # -----------------------------
@@ -14,85 +13,58 @@ st.set_page_config(
 )
 
 # -----------------------------
-# Custom CSS for Fixed Page Title
+# Custom CSS for Styling
 # -----------------------------
-st.markdown(
-    """
+st.markdown("""
     <style>
-        /* Gradient Background */
-        [data-testid="stAppViewContainer"] {
-            background: linear-gradient(to bottom right, #e6f7ff, #ffffff);  /* Light blue to white gradient */
-            padding: 10px;
+        /* Unified Main Header Styling */
+        .main-header {
+            font-size: 3rem;
+            font-weight: 700;
+            text-align: center;
+            background-color: #4CAF50;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
         }
 
         /* Sidebar Styling */
         [data-testid="stSidebar"] {
-            background-color: #f0f2f5;
-        }
-
-        /* Fixed Page Title Styling */
-        .fixed-title {
-            position: sticky;
-            top: 0;
-            z-index: 10;
             background-color: #f8f9fa;
             padding: 10px;
-            border-bottom: 2px solid #dee2e6;
-            font-size: 2.8rem;
-            font-family: 'Arial Black', sans-serif;
-            color: #4caf50;
-            text-align: center;
         }
 
-        /* Divider Line */
-        hr {
-            color: #dee2e6;
-            border-width: 2px;
+        /* Generic Section Headers */
+        h3, h4 {
+            color: #003399;
         }
 
-        /* Tab Styling */
+        /* Buttons */
+        .stButton > button {
+            width: 100%;
+            color: white;
+            background-color: #007BFF;
+            border-radius: 12px;
+            padding: 10px;
+        }
+
+        /* Warnings and Success Messages */
+        .stAlert {
+            border-radius: 12px;
+        }
+
+        /* Tabs Styling */
         .stTabs [data-baseweb="tab"] {
-            background-color: #f7faff;
-            border-radius: 8px;
-            margin-right: 5px;
-            padding: 12px;
-            font-weight: bold;
-            font-size: 1rem;
-            color: #004488;
+            border-radius: 5px;
+            padding: 10px;
         }
         .stTabs [aria-selected="true"] {
-            background-color: #007acc;
+            background-color: #4CAF50;
             color: white;
         }
-
-        /* Button Styling */
-        button {
-            background: #007acc !important;
-            color: white !important;
-            border-radius: 8px !important;
-        }
-
-        /* Subheader Styling */
-        h2, h3, h4 {
-            color: #003399;
-            font-family: 'Verdana', sans-serif;
-        }
-
-        /* Error & Success Messages */
-        .stAlert {
-            border-radius: 10px;
-        }
     </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-# -----------------------------
-# Application Title
-# -----------------------------
-st.markdown('<div class="fixed-title">🤖 Smart Manufacturing Assistant</div>', unsafe_allow_html=True)
-
-st.markdown("<hr>", unsafe_allow_html=True)  # Horizontal line for a clean section break
+""", unsafe_allow_html=True)
 
 # -----------------------------
 # Initialize Agent
@@ -102,79 +74,134 @@ if "agent" not in st.session_state:
 agent = st.session_state.agent
 
 # -----------------------------
-# Tabs
+# Unified Main Header
 # -----------------------------
-(tab1, tab2) = st.tabs([
-    "💬 User Query",
-    "📊 Simulation Query"
-])
+st.markdown('<div class="main-header">🤖 Smart Manufacturing Assistant</div>', unsafe_allow_html=True)
+
+# -----------------------------
+# Sidebar Navigation
+# -----------------------------
+sidebar_options = st.sidebar.radio(
+    "Navigate Sections",
+    ("Query", "Anomaly", "Simulation Query"),
+    index=0
+)
+
+# -----------------------------
+# File Uploader (for Anomaly Section)
+# -----------------------------
+if sidebar_options == "Anomaly":
+    st.markdown("### 📂 Upload File for Analysis")
+    uploaded_file = st.file_uploader(
+        "Drag and drop a file, or click to select",
+        type=["csv"],
+        key="shared_uploader"
+    )
+    st.markdown("---")  # Divider for better structure
 
 # =============================
-# TAB 1: Q&A and Maintenance
+# Sidebar Option: Query
 # =============================
-with tab1:
-    col1, col2 = st.columns([1, 1])
+if sidebar_options == "Query":
+    st.markdown("### 💬 Query Dashboard")
+    question = st.text_input(
+        "Enter your query below:",
+        placeholder="e.g., What are the common issues in the testing stage?"
+    )
 
-    # -- Left Panel: Chat and Question Answering
-    with col1:
-        st.markdown("### 💬 Clear your doubts !!")
-        question = st.text_input(
-            "Type your question below:",
-            placeholder="e.g., What are the common issues in testing stage?"
-        )
-
-        st.markdown("""
-        <style>
-        .stButton > button {
-            width: 100%;
-            padding: 10px;
-            background-color: #28a745;
-            color: white;
-            font-size: 1rem;
-            border-radius: 10px;
-        }
-        </style>
-        """, unsafe_allow_html=True)
-
-        if st.button("💡 Get Insight"):
-            if question.strip():
-                with st.spinner("🤖 Processing your question..."):
-                    try:
-                        response = agent.ask(question)
-                        st.markdown("#### 💡 Answer:")
-                        st.success(response["output"])
-                    except Exception as e:
-                        st.error(f"❌ Error: {e}")
-
-    # -- Right Panel: File Upload and Defect Analysis
-    with col2:
-        st.markdown("### 🛠 Defect Analysis Dashboard")
-        uploaded_file = st.file_uploader("📂 Upload machine state (CSV):", type=["csv"])
-
-        if uploaded_file and st.button("⚙️ Analyze Defects"):
-            try:
-                with st.spinner("🧐 Analyzing defect data..."):
-                    uploaded_file.seek(0)
-                    df = pd.read_csv(uploaded_file, sep=",")
-                    results_json = agent.predictive_maintainance(df)
-                st.success("🔍 Analysis Complete!")
-                st.write(results_json["output"])  # Display results as JSON
-            except Exception as e:
-                st.error(f"❌ Error processing data: {e}")
+    if st.button("💡 Get Insight"):
+        if question.strip():
+            with st.spinner("🤖 Processing your question..."):
+                try:
+                    response = agent.ask(question)
+                    st.markdown("#### 💡 Answer:")
+                    st.success(response["output"])
+                except Exception as e:
+                    st.error(f"❌ Error: {e}")
 
 # =============================
-# TAB 2: Simulation
+# Sidebar Option: Anomaly
 # =============================
-with tab2:
-    st.markdown("### 📊 Simulate Production Scenarios")
-    st.markdown("""
-        Simulate production scenarios by providing detailed inputs to generate actionable insights.
-    """, unsafe_allow_html=True)
+elif sidebar_options == "Anomaly":
+    st.markdown("### 📊 Anomaly Detection Dashboard")
 
+    # Ensure file is uploaded
+    if not uploaded_file:
+        st.warning("⚠️ Please upload a file to begin anomaly analysis.")
+    else:
+        # Tabs for anomaly analyses
+        anomaly_tabs = st.tabs(["Anomaly Analysis", "Defect Drift", "Production Efficiency"])
+
+        # ----- Tab 1: Anomaly Detection -----
+        with anomaly_tabs[0]:
+            st.markdown("#### 🛠 Anomaly Analysis")
+            temp_threshold = st.slider("Temperature Threshold (°C):", 0, 100, 50)
+            vibration_threshold = st.number_input(
+                "Vibration Threshold (mm/s):",
+                min_value=0.001, max_value=0.01, value=0.005, step=0.001, format="%.3f"
+            )
+            if st.button("⚙️ Analyze Anomaly", key="analyze_anomaly"):
+                try:
+                    with st.spinner("🧐 Analyzing data..."):
+                        df = pd.read_csv(uploaded_file, sep=",")
+                        results_json = agent.predictive_maintainance(
+                            df, temp_threshold=temp_threshold, vibration_threshold=vibration_threshold
+                        )
+                    st.success("🔍 Analysis Complete!")
+                    st.write(results_json["output"])
+                except Exception as e:
+                    st.error(f"❌ Error processing data: {e}")
+
+        # ----- Tab 2: Defect Drift -----
+        with anomaly_tabs[1]:
+            st.markdown("#### 🛠 Detect Drift Analysis")
+            # data = pd.read_csv(uploaded_file, sep=",")
+            available_columns = ["sensor_1_temp","sensor_2_vibration","timestamp"]
+            # feature = st.text_input("Enter the feature (column) to analyze drift:")
+            feature = st.selectbox(
+                "Select the feature (column) to analyze drift:",
+                options=available_columns,
+                key="feature_select"
+            )
+            if feature and st.button("⚙️ Analyze Drift", key="analyze_drift"):
+                try:
+                    with st.spinner("🧐 Analyzing data..."):
+                        data = pd.read_csv(uploaded_file, sep=",")
+                        # st.write(data)
+                        results_json = agent.sensor_drift(data, feature)
+                        st.markdown("### 📈 Feature Drift Visualization")
+                        fig, ax = plt.subplots(figsize=(12, 6))
+                        # ax.plot(data['timestamp'], data[feature], label=f"Raw {feature}", color='blue', alpha=0.7)
+                        # ax.plot(data['timestamp'], data['rolling_mean'], label=f"Rolling Mean ({WINDOW})",color='orange', linestyle='--')
+                        # ax.axhline(long_term_mean, color='green', linestyle=':',label=f"Long-Term Mean ({round(long_term_mean, 2)})")
+
+                    st.success("🔍 Analysis Complete!")
+                    st.write(results_json["output"])
+                except Exception as e:
+                    st.error(f"❌ Error processing data: {e}")
+
+        # ----- Tab 3: Production Efficiency -----
+        with anomaly_tabs[2]:
+            st.markdown("#### 🛠 Production Efficiency Analysis")
+            if st.button("⚙️ Analyze Efficiency", key="analyze_efficiency"):
+                try:
+                    with st.spinner("🧐 Analyzing data..."):
+                        data = pd.read_csv(uploaded_file, sep=",")
+                        results_json = agent.bottlenecks(data)
+                    st.success("🔍 Analysis Complete!")
+                    st.write(results_json["output"])
+                except Exception as e:
+                    st.error(f"❌ Error processing data: {e}")
+
+# =============================
+# Sidebar Option: Simulation Query
+# =============================
+elif sidebar_options == "Simulation Query":
+    st.markdown("### 🚀 Simulation Query Dashboard")
     simulation_text = st.text_area(
         "📝 Provide your simulation details below:",
-        height=120,
-        placeholder="e.g., write query by providing keywords like 1 hour downtime, machine M001."
+        height=150,
+        placeholder="e.g., Simulate 1-hour downtime for machine M001."
     )
 
     if st.button("🚀 Run Simulation"):
@@ -182,10 +209,8 @@ with tab2:
             with st.spinner("🔄 Running simulation..."):
                 try:
                     response = agent.simulation(simulation_text)
-                    # df = pd.read_csv(StringIO(response))
                     st.success("🎉 Simulation Complete!")
-                    st.markdown("### 🌟 Simulation Results")
+                    st.markdown("#### 🌟 Simulation Results")
                     st.write(response["output"])
-                    # st.dataframe(df, use_container_width=True,width="stretch")
                 except Exception as e:
-                    st.error(f"❌ Error processing simulation. Provide query in correct format: {e}")
+                    st.error(f"❌ Error running the simulation: {e}")

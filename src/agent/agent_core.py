@@ -7,7 +7,7 @@ from matplotlib.dates import SEC_PER_WEEK
 from openai import AzureOpenAI
 from dotenv import load_dotenv
 
-from src.anomaly_detection import detector,detect_anomalies
+from src.anomaly_detection import detect_sensor_drift,detect_anomalies,diagnose_production_variability
 from simulation.scenario_simulation import maintenance_downtime_simulation
 from simulation.genai_interface import llm
 from src.agent.memory import initialize_memory
@@ -36,7 +36,7 @@ class Agent:
         # Attach the LLM and tools
         # tools = [smartdetector]
         self.llm = llm
-        self.tools = [detect_anomalies,maintenance_downtime_simulation]
+        self.tools = [detect_anomalies,maintenance_downtime_simulation,detect_sensor_drift,diagnose_production_variability]
 
         # Set the memory context window
         self.memory = initialize_memory(3)
@@ -99,17 +99,69 @@ class Agent:
         except Exception as e:
             return f"Error processing query: {str(e)}"
 
-    def predictive_maintainance(self,df):
+    def predictive_maintainance(self,df,temp_threshold, vibration_threshold):
             """
              - you are a Smart Manufacturing Insights Assistant.
              - you should get prompt by user
-             - send it to 'detector' tool.
+             - send it to 'detect_anomalies' tool.
             """
 
             prompt = f"""
-            You are a manufacturing analytics assistant.
-            Detect anomalies in the given dataframe {df} based on thresholds for sensor_1_temp and sensor_2_vibration
+            You are a smart manufacturing analytics assistant.
+            Detect anomalies in the given dataframe {df} based on thresholds {temp_threshold} for sensor_1_temp and {vibration_threshold} sensor_2_vibration
+            Use detect_anomalies tool
+            Provide result in tabular form
+            Explain what is happening in this process in simple terms
+            """
 
+            # , 'issues_report', 'quality', 'bottlenecks', 'insight' if applicable.
+
+            # 3️⃣ Run LLM + tools
+            result = self.agent.invoke(prompt)
+            print(">>>>>>>>>>>>>>>>>>", result)
+            return result
+
+    def sensor_drift(self,data, feature):
+            """
+             - you are a Smart Manufacturing Insights Assistant.
+             - you should get prompt by user
+             - send it to 'detect_sensor_drift' tool.
+            """
+
+            prompt = f"""
+            You are a smart manufacturing analytics assistant.
+            Your job is to perform Sensor Drift. Detects gradual changes
+            Detect changes in the data provided in {data} based on features {feature}
+            Use detect_sensor_drift tool
+            Provide result in tabular form
+            Explain what is happening in this process in simple terms
+            """
+
+            # , 'issues_report', 'quality', 'bottlenecks', 'insight' if applicable.
+
+            # 3️⃣ Run LLM + tools
+            try:
+                result = self.agent.invoke(prompt)
+                print(">>>>>>>>>>>>>>>>>>", result)
+                return result
+            except Exception as e:
+                return f"Error processing query: {str(e)}"
+
+
+    def bottlenecks(self,data):
+            """
+             - you are a Smart Manufacturing Insights Assistant.
+             - you should get prompt by user
+             - send it to 'diagnose_production_variability' tool.
+            """
+
+            prompt = f"""
+            You are a smart manufacturing analytics assistant.
+            Your job is to check Production Efficiency/Bottlenecks. Identifies the lowest performing stage and drills down to find the root cause (machine/operator/shift) of variability
+            Detect changes in the data provided in {data}
+            Use diagnose_production_variability tool
+            Provide result in tabular form
+            Explain what is happening in this process in simple terms
             """
 
             # , 'issues_report', 'quality', 'bottlenecks', 'insight' if applicable.

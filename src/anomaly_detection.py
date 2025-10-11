@@ -78,13 +78,15 @@ def analyze_defect_correlation(df: pd.DataFrame, rag_context: str) -> str: # Cha
     }
     return json.dumps(result)
 
-
-def detect_sensor_drift(df: pd.DataFrame, feature: str, rag_context: str) -> Dict[str, Any]:
+@tool
+def detect_sensor_drift(data, feature):
     """
     TOOL: Predictive Maintenance/Sensor Drift. Detects gradual changes
     by comparing short-term rolling mean to the long-term historical mean.
     """
+    df = pd.DataFrame(data)
     df = df.copy()
+    rag_context = "Detect Sensor Drift Context"
     if feature not in df.columns:
         return {
             "analysis_type": "Sensor Drift Detection",
@@ -97,12 +99,14 @@ def detect_sensor_drift(df: pd.DataFrame, feature: str, rag_context: str) -> Dic
     df = df.sort_values('timestamp')
 
     # Calculate rolling and long-term means
-    WINDOW = 3  # Small window due to limited sample data
+    WINDOW = 2  # Small window due to limited sample data
     df['rolling_mean'] = df[feature].rolling(window=WINDOW).mean()
     long_term_mean = df[feature].mean()
 
-    # Flag if rolling mean deviates by more than 15% of the long-term mean
-    drift_threshold = long_term_mean * 0.15
+    # Flag if rolling mean deviates by more than 5% of the long-term mean
+    drift_threshold = long_term_mean * 0.05
+    print(f"Long-term mean: {round(long_term_mean, 4)}")
+    print(f"Drift threshold: +/-{round(drift_threshold, 4)}")
 
     drift_anomalies = df[abs(df['rolling_mean'] - long_term_mean) > drift_threshold].dropna(subset=['rolling_mean'])
 
@@ -121,17 +125,19 @@ def detect_sensor_drift(df: pd.DataFrame, feature: str, rag_context: str) -> Dic
         "analysis_type": "Sensor Drift Detection",
         "rag_context_used": rag_context,
         "anomalies": anomalies_list,
-        "summary": f"Drift analysis for {feature} complete. Found {len(anomalies_list)} persistent deviations from the mean of {round(long_term_mean, 4)}."
+        "summary": f"Drift analysis for {feature} complete. Drift anomaly is {drift_anomalies}. Found {len(anomalies_list)} persistent deviations from the mean of {round(long_term_mean, 4)}."
     }
 
-
-def diagnose_production_variability(df: pd.DataFrame, rag_context: str) -> Dict[str, Any]:
+@tool
+def diagnose_production_variability(data):
     """
     TOOL: Production Efficiency/Bottlenecks. Identifies the lowest performing
     stage and drills down to find the root cause (machine/operator/shift) of variability.
     """
+    df = pd.DataFrame(data)
     overall_mean = df['output_qty'].mean()
     stage_output = df.groupby('production_stage')['output_qty'].mean().reset_index()
+    rag_context = retrieve_context('bottleneck')
 
     if stage_output.empty:
         return {
@@ -251,7 +257,6 @@ def detector(df):
 
         # Limit to the top 'n' rows
         df_limited = df.head(5)
-        print("jatin")
         df_limited.show()
 
     except FileNotFoundError:
@@ -328,7 +333,7 @@ def bottleneck_analyzer(n: int, csv_filepath: str) -> Dict[str, Any]:
     return diagnosis_result
 
 @tool
-def detect_anomalies(data_dict, temp_threshold=75, vibration_threshold=0.0038):
+def detect_anomalies(data_dict, temp_threshold, vibration_threshold):
     """
     Detect anomalies in the given dictionary based on thresholds for sensor_1_temp
     and sensor_2_vibration.
@@ -369,4 +374,10 @@ def detect_anomalies(data_dict, temp_threshold=75, vibration_threshold=0.0038):
 
     # Convert anomalies list to DataFrame
     anomalies_df = pd.DataFrame(anomalies)
-    return anomalies_df
+    # Sort anomalies_df by sensor_1_temp and sensor_2_vibration in descending order
+    sorted_anomalies_df = anomalies_df.sort_values(
+        by=["sensor_1_temp", "sensor_2_vibration"],  # Columns to sort by
+        ascending=[False, False]  # False for descending order
+    )
+
+    return sorted_anomalies_df
